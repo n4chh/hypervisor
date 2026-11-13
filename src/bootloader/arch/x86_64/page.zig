@@ -38,45 +38,55 @@ fn EntryBase(_table_type: TableType) type {
         const Self = @This();
         const table_type = _table_type;
         
-        // Present. (P)
+        // 0 - Present. (P)
         present: bool = true,
-        // Read/Write (R/W)
-        // If set to false, write is not allowed to the region.
+        // 1 - Read/Write (R/W)
+        //      If set to false, write is not allowed to the region.
         rw: bool = true,
-        // User/Supervisor (U/S)
-        // If set to false, user-mode access is not allowed to the region.
+        // 2 - User/Supervisor (U/S)
+        //      If set to false, user-mode access is not allowed to the region.
         us: bool = true,
-        // Page-level Write through (PWT)
-        // Indirectly determines the memory type used to access the page or page table
-        // during linear-address translation (see SDM Volume 3, Section 5.9.2)
+        // 3 - Page-level Write through (PWT)
+        //      Indirectly determines the memory type used to access the page or page table
+        //      during linear-address translation (see SDM Volume 3, Section 5.9.2)
         pwt: bool = true,
-        // Page-level Cache Disable (PCD)
-        // Indirectly determines the memory type used to access the page or page table
-        // during linear-address translation
+        // 4 - Page-level Cache Disable (PCD)
+        //      Indirectly determines the memory type used to access the page or page table
+        //      during linear-address translation
         pcd: bool = false,
-        // Accessed (A)
-        // Indicates weather the entry has been used for linear-address translation.
+        // 5 - Accessed (A)
+        //      Indicates weather the entry has been used for linear-address translation.
         accessed: bool = false,
 
-        // Dirty bit
-        // Indicates weather software has written to the 2MiB page
-        // Ignored when this entry references a page table
+        // 6 - Dirty bit
+        //      Indicates weather software has written to the 2MiB page
+        //      Ignored when this entry references a page table
         dirty: bool = false,
-        // Page Size (PS)
-        // Must be 0 (for PML4 and PML5), otherwise this entry maps a 2MiB
+        // 7 - Page Size (PS)
+        //      Must be 0 (for PML4 and PML5), otherwise this entry maps a 2MiB
         ps: bool = false,
-        // Global (G)
-        // if CR4.PGE = 1, determines weather the translation is global, ignored otherwise
-        global: bool = true,
-        // 2 bits ignored
+        // 8 - Global (G)
+        //      if CR4.PGE = 1, determines weather the translation is global, ignored otherwise
+        global: bool = false,
+        // 10:9 2 bits ignored
         ignored: u2 = 0,
-        // Ignored except for HLAT (Hypervisor-managed Linear Address Translation) paging 
-        // if not ignored and 1, linear-address translation is restarted with ordinary paging
+        // 11 - Restart (R)
+        //      Ignored except for HLAT (Hypervisor-managed Linear Address Translation) paging 
+        //      if not ignored and 1, linear-address translation is restarted with ordinary paging
         restart: bool = true,
-        // Reserved 51 bytes (until byte 62)
+        // M-1:12 - Physical 51 bytes (until byte 62)
+        //      Some parts of the manual (Ilustrations of mem address) specify the size of phys address 
+        //      in table entries depend from MAXPHYADDR. However, in the same sections the manual contradicts:
+        //      "Bits 51:12 are from the PML4E." (Ref: SDM Volume 3, Chapter 5, 5.5.4)
+        //      After checking CPUID.80000008H:[7:0], the MAXPHYADDR is 39. 
+        //      However I still get a pagefault if setting this:
         phys: u51,
-        // Execute Disable (XD) if 1, instruction fetches are not allowed from the region controlled by this entry.
-        // if IA32_EFER.NXE = 0 is reserved
+        // phys: u26,
+        // 62:M - Reserved bits
+        // reserved: u25 = 0,
+        // 63 - Execute Disable (XD) 
+        //      if 1, instruction fetches are not allowed from the region controlled by this entry.
+        //      if IA32_EFER.NXE = 0 is reserved
         xd: bool = false,
 
 
@@ -140,19 +150,19 @@ fn getTable(T: type, addr: Phys) []T {
 }
 
 // As defined on SDM Volume 3 Section 5, first table will be located at CR3
-fn getPML4ETable(cr3: Phys) []PML4E {
+fn getPML4Table(cr3: Phys) []PML4E {
     return getTable(PML4E, cr3);
 }
 
-fn getPDPTETable(pml4_paddr: Phys) []PDPTE {
+fn getPDPTable(pml4_paddr: Phys) []PDPTE {
     return getTable(PDPTE, pml4_paddr);
 }
 
-fn getPDETable(pdpte_paddr: Phys) []PDE {
+fn getPDTable(pdpte_paddr: Phys) []PDE {
     return getTable(PDE, pdpte_paddr);
 }
 
-fn getPTETable(pde_paddr: Phys) []PTE {
+fn getPageTable(pde_paddr: Phys) []PTE {
     return getTable(PTE, pde_paddr);
 }
 
