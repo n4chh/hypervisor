@@ -122,7 +122,7 @@ fn loadKernel(boot_services: *uefi.tables.BootServices) uefi.Error!Kernel {
         log.debug("h.offset: 0x{X}", .{h.offset});
         if (h.type != std.elf.PT.LOAD) continue;
         const segment: [*]u8 = @ptrFromInt(h.vaddr);
-        @memcpy(segment, kernel_reader.buffer[h.offset..h.memsz]);
+        @memcpy(segment, kernel_reader.buffer[h.offset..(h.memsz+h.offset)]);
     }
 
     return kernel;
