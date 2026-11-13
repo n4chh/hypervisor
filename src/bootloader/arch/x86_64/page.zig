@@ -123,7 +123,7 @@ fn EntryBase(_table_type: TableType) type {
             if (table_type == .PTE) @compileError("PTE can not point to a table.");
             return Self{
                 .present = present,
-                .ps = true,
+                .ps = false,
                 .us = false,
                 .rw = true,
                 .phys = @truncate(@intFromPtr(table) >> 12),
@@ -247,11 +247,14 @@ pub fn setPML4TableWritable(bs: *uefi.tables.BootServices) PageError!Phys {
         return PageError.NoMemory;
     };
     const new_pml4etable_ptr: [*]PML4E = @ptrFromInt(@intFromPtr(ptr.ptr));
-    const new_pml4etable = new_pml4etable_ptr[0..num_table_entries];
-    const orig_pml4etable = getPML4ETable(am.readCr(3));
+    const new_pml4etable: []PML4E = new_pml4etable_ptr[0..num_table_entries];
+    // cr3 has 12 first bytes and 63:M bytes reserved. Most of the times there is no issue
+    // with the address returned but we probably should check it.`
+    // See: SDM Volume 3, Chapter 2, Section 2.5
+    const orig_pml4etable: []PML4E = getPML4Table(am.readCr(3));
     @memcpy(new_pml4etable, orig_pml4etable);
-    am.loadCr(3, @intFromPtr(new_pml4etable));
-    return @intFromPtr(new_pml4etable);
+    am.loadCr(3, @intFromPtr(new_pml4etable.ptr));
+    return @intFromPtr(new_pml4etable.ptr);
 }
 
 pub fn allocateNewTable(T: type, entry: *T, bs: *uefi.tables.BootServices) PageError!void {

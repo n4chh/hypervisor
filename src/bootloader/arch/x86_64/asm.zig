@@ -6,6 +6,33 @@
 // Remember there they always put source first.
 //
 const std = @import("std");
+const log = std.log.scoped(.bootloader);
+
+pub inline fn cpuid(i_eax: u32, i_ecx: u32) [4]u32 {
+    var eax: u32 = undefined;
+    var ebx: u32 = undefined;
+    var ecx: u32 = undefined;
+    var edx: u32 = undefined;
+    asm volatile("cpuid" : 
+        [eax]"={eax}" (eax), 
+        [ebx] "={ebx}" (ebx), 
+        [ecx] "={ecx}" (ecx), 
+        [edx] "={edx}" (edx)
+        : [ret]"{eax}" (i_eax) ,
+        [ret]"{ecx}" (i_ecx)
+        :.{.eax = true, .ebx = true, .ecx = true, .edx = true});
+        // ++ @as([]const u8, &[_]u8{edx}) ++ @as([]const u8, &[_]u8{ecx});
+    // std.log.info("String: {x}{x}{x}", .{@byteSwap(ebx), @byteSwap(edx), @byteSwap(ecx)});
+    // log.debug("String: {s}", .{genuine});
+    // asm volatile("cpuid" : 
+    //     [eax]"={eax}" (eax), 
+    //     [ebx] "={ebx}" (ebx), 
+    //     [ecx] "={ecx}" (ecx), 
+    //     [edx] "={edx}" (edx)
+    //     : [ret]"{eax}" (0x80000008) :.{.eax = true, .ebx = true, .ecx = true, .edx = true});
+    // log.debug("EAX: {x:0>16}, Size: {d}", .{eax, @as(u8, @truncate(eax & 0xff))});
+    return &[4]u32{eax, ebx, ecx, edx};
+}
 
 pub inline fn loadCr(control_register: u8, value: u64) void {
     const constraint_string = "mov %[reg], %%cr{d}";
