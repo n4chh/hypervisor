@@ -1,4 +1,6 @@
 const std = @import("std");
+const bootloader = @import("bootloader");
+
 
 // UEFI calling convetion is the same as Windows (x86_64_win, specifically win64 uses fastcall
 // that passes first argumetns to registers), 
@@ -11,8 +13,19 @@ const std = @import("std");
 // with our kernel. We will switch to our kernel stack from this function.
 //
 // Ref: https://ziglang.org/documentation/master/std/#std.builtin.CallingConvention
+
+//
+// TODO: we need to set up TSS and configure IDT and GDT to switch to a new stack when a PageFault occurs
+//
+extern const __stackguard_lower: [*]const u8;
 export fn kernelEntry() callconv(.naked) noreturn {
-    
+
+    asm volatile (
+        \\ movq %[new_stack], %%rsp
+        \\ call kernelTrampoline
+        :
+        : [new_stack] "r" (@intFromPtr(&__stackguard_lower)-0x10),
+    );
     while (true)
         // As a reminder: volatile keyword is the same as in C.
         // "volatile" specifies the compiler that memory can be modified asynchronously
@@ -24,4 +37,20 @@ export fn kernelEntry() callconv(.naked) noreturn {
         // "Loads and stores in a volatile variable, are guaranteed to all happen
         // and in the same order as in source code"
         asm volatile ("hlt");
+}
+
+export fn kernelTrampoline(boot_info: bootloader.BootInfo) callconv(.winapi) noreturn {
+    kernelMain(boot_info) catch {
+        @panic("exiting...");
+    };
+    unreachable;
+}
+
+fn kernelMain(boot_info: bootloader.BootInfo) !void {
+    try validateBootInfo(boot_info);
+    while (true) asm volatile("hlt");
+}
+
+fn validateBootInfo(boot_info: bootloader.BootInfo) !void {
+    if (boot_info.magic != bootloader.magic) return error.InvalidMagic;
 }

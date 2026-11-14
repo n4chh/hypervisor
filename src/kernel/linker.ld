@@ -1,5 +1,5 @@
 /*
- * Same standar as Linux kerenel We'll probably change this in the future to our own thing:
+ * Same standar as Linux kerenel:
  * kernel base -> 0xFFFFFFFF80000000
  * kernel text -> 0xFFFFFFFF80100000
  * Direct map (where heap allocates) -> 0xFFFF888000000000 - 0xFFFF88FFFFFFFFF
@@ -10,6 +10,25 @@
 
 KERNEL_VADDR_BASE = 0xFFFFFFFF80000000;
 KERNEL_VADDR_TEXT = 0xFFFFFFFF80100000;
+
+STACK_SIZE = 0x5000;
+
+PHDRS {
+	text PT_LOAD;
+	data PT_LOAD;
+	rodata PT_LOAD;
+	bss PT_LOAD;
+
+/* 
+ * By setting up one readonly page up and down of our stack, the processor will raise a PageFault
+ * if a stack's underflows/overflows occurs, protecting us from them.
+ *
+ * Notice no section has execution perms! (READ: 4, WRITE: 2, EXECUTE: 1)
+ */
+	__stackguard_upper PT_LOAD FLAGS(4);
+	__stack PT_LOAD FLAGS(6);
+	__stackguard_lower PT_LOAD FLAGS(4);
+}
 
 /*
  * 
@@ -24,23 +43,36 @@ SECTIONS {
 	.text ALIGN(4K) : AT (ADDR(.text) - KERNEL_VADDR_BASE) {
 		*(.text)
 		*(.ltext)
-	}
+	} :text
 
 	.rodata ALIGN(4K) : AT (ADDR(.rodata) - KERNEL_VADDR_BASE) {
 		/* TODO 
 		 * Must investigate why we don't create a lrodata section
 		 * */
 		*(.rodata)
-	}
+	} :rodata
 
 	.data ALIGN(4K) : AT (ADDR(.data) - KERNEL_VADDR_BASE) {
 		*(.data)
 		*(.ldata)
-	}
+	} :data
 
 	.bss ALIGN(4K) : AT (ADDR(.bss) - KERNEL_VADDR_BASE) {
 		*(COMMON)
 		*(.bss)
 		*(.lbss)
-	}
+	} :bss
+
+	__stackguard_upper ALIGN(4K) (NOLOAD) : AT (ADDR(__stackguard_upper) - KERNEL_VADDR_BASE) {
+		. += 4K;
+	} : __stackguard_upper
+
+	__stack ALIGN(4K) (NOLOAD) : AT (ADDR(__stack) - KERNEL_VADDR_BASE) {
+		. += STACK_SIZE;
+	} : __stack
+
+	__stackguard_lower ALIGN(4K) (NOLOAD) : AT(ADDR(__stackguard_lower) - KERNEL_VADDR_BASE) {
+		__stackguard_lower = .;
+		. += 4K;
+	} : __stackguard_lower
 }

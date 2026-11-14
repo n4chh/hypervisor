@@ -29,6 +29,7 @@ pub fn buildUefi(b: *std.Build) *std.Build.Step.Compile {
         bootloader.getEmittedBin(),
         b.fmt("{s}/efi/boot/{s}", .{ IMG_DIR_NAME, bootloader.name }),
     );
+
     b.getInstallStep().dependOn(&install_bootloader.step);
     return bootloader;
 }
@@ -95,6 +96,12 @@ pub fn build(b: *std.Build) void {
     const bootloader = buildUefi(b);
     setupBootloaderTests(b, build_options);
     const kernel = buildKernel(b);
+
+    // Add bootloader module
+    const bootloader_module = b.createModule(.{
+        .root_source_file = b.path("src/bootloader/defs.zig")
+    });
+    kernel.root_module.addImport("bootloader", bootloader_module);
 
     build_options.addOption([]const u8, "kernel_main", kernel.name);
     build_options.addOption([]const u8, "kernel_path", b.fmt("{s}/{s}", .{ IMG_DIR_NAME, kernel.name }));
