@@ -10,7 +10,9 @@
 
 KERNEL_VADDR_BASE = 0xFFFFFFFF80000000;
 KERNEL_VADDR_TEXT = 0xFFFFFFFF80100000;
-
+/*
+ * To dynamically grow the stack we can do it in the exception handler of the page fault
+ * */
 STACK_SIZE = 0x5000;
 
 PHDRS {
@@ -25,9 +27,9 @@ PHDRS {
  *
  * Notice no section has execution perms! (READ: 4, WRITE: 2, EXECUTE: 1)
  */
-	__stackguard_upper PT_LOAD FLAGS(4);
+	__stackguard_upper PT_LOAD FLAGS(0);
 	__stack PT_LOAD FLAGS(6);
-	__stackguard_lower PT_LOAD FLAGS(4);
+	__stackguard_lower PT_LOAD FLAGS(0);
 }
 
 /*

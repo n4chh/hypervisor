@@ -1,5 +1,6 @@
 const std = @import("std");
 const bootloader = @import("bootloader");
+const arch = @import("kernel").arch;
 
 
 // UEFI calling convetion is the same as Windows (x86_64_win, specifically win64 uses fastcall
@@ -16,15 +17,18 @@ const bootloader = @import("bootloader");
 
 //
 // TODO: we need to set up TSS and configure IDT and GDT to switch to a new stack when a PageFault occurs
+// 
+// TODO: We need to creaete a _start symbol and use that to fetch variables we place in the bootloader to
+// avoid calling convention issues 
 //
 extern const __stackguard_lower: [*]const u8;
 export fn kernelEntry() callconv(.naked) noreturn {
-
     asm volatile (
         \\ movq %[new_stack], %%rsp
         \\ call kernelTrampoline
         :
-        : [new_stack] "r" (@intFromPtr(&__stackguard_lower)-0x10),
+        // TODO: search why the guide uses the - 0x10
+        : [new_stack] "r" (@intFromPtr(&__stackguard_lower)),
     );
     while (true)
         // As a reminder: volatile keyword is the same as in C.

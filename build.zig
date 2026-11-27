@@ -97,11 +97,19 @@ pub fn build(b: *std.Build) void {
     setupBootloaderTests(b, build_options);
     const kernel = buildKernel(b);
 
+    // HANDLING IMPORTS
     // Add bootloader module
     const bootloader_module = b.createModule(.{
         .root_source_file = b.path("src/bootloader/defs.zig")
     });
     kernel.root_module.addImport("bootloader", bootloader_module);
+    // Add kernel module to avoid relative imports inside the kernel
+    // files
+    const kernel_module = b.createModule(.{
+        .root_source_file = b.path("src/kernel/kernel.zig")
+    });
+    kernel.root_module.addImport("kernel", kernel_module);
+
 
     build_options.addOption([]const u8, "kernel_main", kernel.name);
     build_options.addOption([]const u8, "kernel_path", b.fmt("{s}/{s}", .{ IMG_DIR_NAME, kernel.name }));
