@@ -52,6 +52,13 @@ export fn kernelTrampoline(boot_info: bootloader.BootInfo) callconv(.winapi) nor
 
 fn kernelMain(boot_info: bootloader.BootInfo) !void {
     try validateBootInfo(boot_info);
+    const baud = 38400;
+    arch.serial.initSerial(arch.serial.Ports.com1, baud);
+    const str = "[*] Hello World, here kernel! :]\n";
+
+    for (str) |b| {
+        arch.serial.writeChar(b,arch.serial.Ports.com1);
+    }
     while (true) asm volatile("hlt");
 }
 
