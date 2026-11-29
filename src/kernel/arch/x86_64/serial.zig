@@ -1,4 +1,5 @@
 
+const kernel = @import("kernel");
 // https://wiki.osdev.org/Serial_Ports
 pub const Ports = enum(u16){
     com1 = 0x3F8,
@@ -37,9 +38,13 @@ const PortsOffsets = struct {
 };
 
 const am = @import("asm.zig");
+// const kernel = @import("kernel");
+const arch = kernel.arch;
+const Serial = kernel.serial.Serial;
+
 const CLOCK_TICKS_PER_SECOND = 115200;
 
-pub fn initSerial(port: Ports, baud: u32) void {
+pub fn initSerial(serial: *Serial,port: Ports, baud: u32) void {
     const p = @intFromEnum(port);
     am.outb(0b00_000_0_00, p + PortsOffsets.lcr);
     // IMV this should be like that to set 8n1: 8 bits should be setting 11 lowbits of lcr
@@ -62,13 +67,43 @@ pub fn initSerial(port: Ports, baud: u32) void {
     // After disabling, Zig guide sets everything, my judgement after reading https://wiki.osdev.org/Serial_Ports is we only need 
     // to set bytes 1 and 0 in order to use 8n1 (8 data bits no parity 1 stop bit)
     am.outb(lcr & 0b0000_0011, p + PortsOffsets.lcr);
+    serial._write_fn = switch (port) {
+        .com1 => writeCOM1,
+        .com2 => writeCOM2,
+        .com3 => writeCOM3,
+        .com4 => writeCOM4,
+    };
+}
+
+fn writeCOM1(byte: u8) void {
+    writeChar(byte, .com1);
+}
+fn writeCOM2(byte: u8) void {
+    writeChar(byte, .com2);
+}
+fn writeCOM3(byte: u8) void {
+    writeChar(byte, .com3);
+}
+fn writeCOM4(byte: u8) void {
+    writeChar(byte, .com4);
 }
 
 pub fn writeChar(byte: u8, port: Ports) void {
+    const p = @intFromEnum(port);
     // While Line Status Register Transmiter Holding register is not empty (lsr[5] bit is 0), we wait until we can send data
-    while (am.inb(@intFromEnum(port) + PortsOffsets.lsr & 0b0010_0000) == 0){
+    while (am.inb(p + PortsOffsets.lsr & 0b0010_0000) == 0){
         am.relax();
     }
 
-    am.outb(byte, @intFromEnum(port) + PortsOffsets.txr);
+    am.outb(byte, p + PortsOffsets.txr);
+}
+
+pub fn readChar(port: Ports) u8 {
+    // While Line Status Register Data Ready is not set (lsr[0] bit is 0), we wait until we can recieve data
+    const p = @intFromEnum(port);
+    while (am.inb(p + PortsOffsets.lsr & 0b0000_0001) == 0) {
+        am.relax();
+    }
+
+    return am.inb(p + PortsOffsets.rxr);
 }

@@ -108,6 +108,7 @@ pub fn build(b: *std.Build) void {
     const kernel_module = b.createModule(.{
         .root_source_file = b.path("src/kernel/kernel.zig")
     });
+    kernel_module.addImport("kernel", kernel_module);
     kernel.root_module.addImport("kernel", kernel_module);
 
 

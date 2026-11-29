@@ -1,6 +1,7 @@
 const std = @import("std");
 const bootloader = @import("bootloader");
 const arch = @import("kernel").arch;
+const serial = @import("kernel").serial;
 
 
 // UEFI calling convetion is the same as Windows (x86_64_win, specifically win64 uses fastcall
@@ -52,13 +53,10 @@ export fn kernelTrampoline(boot_info: bootloader.BootInfo) callconv(.winapi) nor
 
 fn kernelMain(boot_info: bootloader.BootInfo) !void {
     try validateBootInfo(boot_info);
-    const baud = 38400;
-    arch.serial.initSerial(arch.serial.Ports.com1, baud);
+    
+    const s = serial.init();
     const str = "[*] Hello World, here kernel! :]\n";
-
-    for (str) |b| {
-        arch.serial.writeChar(b,arch.serial.Ports.com1);
-    }
+    s.writeString(str);
     while (true) asm volatile("hlt");
 }
 
