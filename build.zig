@@ -34,7 +34,21 @@ pub fn buildUefi(b: *std.Build) *std.Build.Step.Compile {
     return bootloader;
 }
 
-pub fn setupBootloaderTests(b: *std.Build, build_options: *std.Build.Step.Options) void {
+pub fn setupKernelTests(b: *std.Build) *std.Build.Step.Compile {
+    const kernel_tests = b.addTest(.{
+        .name = "k-test",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/kernel/main.zig"),
+            .target = b.resolveTargetQuery(.{}),
+            .optimize = b.standardOptimizeOption(.{}),
+        }),
+        .use_lld = true,
+        .use_llvm = true,
+    });
+    return kernel_tests;
+}
+
+pub fn setupBootloaderTests(b: *std.Build) *std.Build.Step.Compile {
     const bl_tests = b.addTest(.{
         .name = "test",
         .root_module = b.createModule(.{
@@ -44,10 +58,7 @@ pub fn setupBootloaderTests(b: *std.Build, build_options: *std.Build.Step.Option
         .use_lld = true,
         .use_llvm = true,
     });
-    bl_tests.root_module.addOptions("build_options", build_options);
-    const run_bl_tests = b.addRunArtifact(bl_tests);
-    const bl_tests_step = b.step("test", "Run bootloader tests");
-    bl_tests_step.dependOn(&run_bl_tests.step);
+    return bl_tests;
 }
 
 pub fn buildKernel(b: *std.Build) *std.Build.Step.Compile {
@@ -94,15 +105,29 @@ pub fn build(b: *std.Build) void {
     build_options.addOption(bool, "colored_output", colored_output_str);
 
     const bootloader = buildUefi(b);
-    setupBootloaderTests(b, build_options);
     const kernel = buildKernel(b);
 
+    // SETUP TESTS
+    const bl_tests = setupBootloaderTests(b);
+    const kernel_tests = setupKernelTests(b);
+
+    const run_bl_tests = b.addRunArtifact(bl_tests);
+    const bl_tests_step = b.step("bl-test", "Run bootloader tests");
+    bl_tests_step.dependOn(&run_bl_tests.step);
+    const run_kernel_tests = b.addRunArtifact(kernel_tests);
+    const kernel_tests_step = b.step("k-test", "Run kernel tests");
+    kernel_tests_step.dependOn(&run_kernel_tests.step);
+    const tests_step = b.step("test", "Run all tests");
+    tests_step.dependOn(bl_tests_step);
+    tests_step.dependOn(kernel_tests_step);
+    
     // HANDLING IMPORTS
     // Add bootloader module
     const bootloader_module = b.createModule(.{
         .root_source_file = b.path("src/bootloader/defs.zig")
     });
     kernel.root_module.addImport("bootloader", bootloader_module);
+    kernel_tests.root_module.addImport("bootloader", bootloader_module);
     // Add kernel module to avoid relative imports inside the kernel
     // files
     const kernel_module = b.createModule(.{
@@ -110,7 +135,10 @@ pub fn build(b: *std.Build) void {
     });
     kernel_module.addImport("kernel", kernel_module);
     kernel.root_module.addImport("kernel", kernel_module);
-
+    kernel_tests.root_module.addImport("kernel", kernel_module);
+    // Adding BuildOptions
+    kernel_tests.root_module.addOptions("build_options", build_options);
+    bl_tests.root_module.addOptions("build_options", build_options);
 
     build_options.addOption([]const u8, "kernel_main", kernel.name);
     build_options.addOption([]const u8, "kernel_path", b.fmt("{s}/{s}", .{ IMG_DIR_NAME, kernel.name }));

@@ -46,16 +46,16 @@ const CLOCK_TICKS_PER_SECOND = 115200;
 
 pub fn initSerial(serial: *Serial,port: Ports, baud: u32) void {
     const p = @intFromEnum(port);
-    am.outb(0b00_000_0_00, p + PortsOffsets.lcr);
+    // am.outb(0b00_000_0_00, p + PortsOffsets.lcr);
     // IMV this should be like that to set 8n1: 8 bits should be setting 11 lowbits of lcr
-    // am.outb(0b00_000_0_11, p + PortsOffsets.lcr);
+    am.outb(0b00_000_0_11, p + PortsOffsets.lcr);
     
     // Disable Interrupt and FIFO
     am.outb(0, p + PortsOffsets.ier);
     am.outb(0, p + PortsOffsets.fcr);
 
     const divisor =  CLOCK_TICKS_PER_SECOND / baud;
-    const lcr = am.inb(p);
+    const lcr = am.inb(p + PortsOffsets.lcr);
     // 1. Set DLAB
     am.outb(lcr | 0b1_000_0000, p + PortsOffsets.lcr);
     // 2. Set divisor least significant bit to DLAB least significant bit
@@ -66,7 +66,8 @@ pub fn initSerial(serial: *Serial,port: Ports, baud: u32) void {
     // am.outb(lcr & 0b0111_1111, p + PortsOffsets.lcr);
     // After disabling, Zig guide sets everything, my judgement after reading https://wiki.osdev.org/Serial_Ports is we only need 
     // to set bytes 1 and 0 in order to use 8n1 (8 data bits no parity 1 stop bit)
-    am.outb(lcr & 0b0000_0011, p + PortsOffsets.lcr);
+    // We use lcr previous value which is: 0b0000_0011
+    am.outb(lcr, p + PortsOffsets.lcr);
     serial._write_fn = switch (port) {
         .com1 => writeCOM1,
         .com2 => writeCOM2,
