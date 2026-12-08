@@ -11,10 +11,11 @@ pub const Serial = struct {
     pub fn write(self: Self, b: u8) void {
         self._write_fn(b);
     }
-    pub fn writeString(self: Self, str: [] const u8) void {
+    pub fn writeString(self: Self, str: [] const u8) usize {
         for (str) |b| {
             self._write_fn(b);
         }
+        return str.len;
     }
 };
 

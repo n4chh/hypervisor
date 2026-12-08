@@ -1,7 +1,13 @@
 const std = @import("std");
 const bootloader = @import("bootloader");
-const arch = @import("kernel").arch;
+const kernel = @import("kernel");
+const arch = kernel.arch;
+const klog = kernel.log;
+const log = std.log.scoped(.kernel);
 const serial = @import("kernel").serial;
+
+pub const std_options = klog.default_log_options;
+pub const std_options_debug_io: std.Io = std.Io.failing;
 
 
 // UEFI calling convetion is the same as Windows (x86_64_win, specifically win64 uses fastcall
@@ -55,8 +61,10 @@ fn kernelMain(boot_info: bootloader.BootInfo) !void {
     try validateBootInfo(boot_info);
     
     const s = serial.init();
+    klog.init(s);
     const str = "[*] Hello World, here kernel! :]\n";
-    s.writeString(str);
+    log.info(str,.{});
+    // s.writeString(str);
     while (true) asm volatile("hlt");
 }
 

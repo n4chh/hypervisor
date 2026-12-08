@@ -39,7 +39,7 @@ fn log(comptime level: std.log.Level, comptime scope: @TypeOf(.enum_literal), co
         // which in our terminal will look like bold colors.
         // https://uefi.org/specs/UEFI/2.10_A/12_Protocols_Console_Support.html#efi-simple-text-output-protocol-setattribute
         con_out.setAttribute(.{.foreground = .lightgray , .background = .black}) catch unreachable;
-        std.Io.Writer.print(&UefiWriter, "[", .{}) catch unreachable;
+        UefiWriter.print("[", .{}) catch unreachable;
         switch (level) {
             .debug => con_out.setAttribute(.{.foreground = .cyan , .background = .black}) catch unreachable,
             .info => con_out.setAttribute(.{.foreground = .blue , .background = .black}) catch unreachable,
@@ -47,17 +47,18 @@ fn log(comptime level: std.log.Level, comptime scope: @TypeOf(.enum_literal), co
             .err => con_out.setAttribute(.{.foreground = .lightred , .background = .black}) catch unreachable,
         }
         
-        std.Io.Writer.print(&UefiWriter, @tagName(level), .{}) catch unreachable;
+        UefiWriter.print(@tagName(level), .{}) catch unreachable;
         con_out.setAttribute(.{.foreground = .lightgray , .background = .black}) catch unreachable;
         // This function has changed from version 15.
-        std.Io.Writer.print(&UefiWriter, "] " ++ scope_str ++ fmt ++ "\r\n", args) catch unreachable;
+        UefiWriter.print("] " ++ scope_str ++ fmt ++ "\r\n", args) catch unreachable;
     } else {
-        std.Io.Writer.print(&UefiWriter, 
+        UefiWriter.print(
             "[" ++ @tagName(level) ++ "] " ++ scope_str ++ fmt ++ "\r\n"
             , args) catch unreachable;
     }
 }
 
 pub const default_log_options = std.Options{
+    .log_level = LogLevel,
     .logFn = log,
 };
