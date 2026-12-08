@@ -35,22 +35,40 @@ fn log(comptime level: std.log.Level, comptime scope: @TypeOf(.enum_literal), co
     if (@intFromEnum(LogLevel) < @intFromEnum(level)) return;
 
     if (ColoredOutput) {
-        // Color codes that are avobe 0x07 (everything avobe lightgrey) are bright colors, 
-        // which in our terminal will look like bold colors.
-        // https://uefi.org/specs/UEFI/2.10_A/12_Protocols_Console_Support.html#efi-simple-text-output-protocol-setattribute
-        con_out.setAttribute(.{.foreground = .lightgray , .background = .black}) catch unreachable;
-        UefiWriter.print("[", .{}) catch unreachable;
-        switch (level) {
-            .debug => con_out.setAttribute(.{.foreground = .cyan , .background = .black}) catch unreachable,
-            .info => con_out.setAttribute(.{.foreground = .blue , .background = .black}) catch unreachable,
-            .warn => con_out.setAttribute(.{.foreground = .yellow , .background = .black}) catch unreachable,
-            .err => con_out.setAttribute(.{.foreground = .lightred , .background = .black}) catch unreachable,
+        // For now, we will manually set the ANSI escape sequences, since we are testing with qEMU
+        // we must double check if this is the best way to proceed
+        const legacy_uefi_colors = false;
+        if (legacy_uefi_colors) {
+            // Color codes that are avobe 0x07 (everything avobe lightgrey) are bright colors, 
+            // which in our terminal will look like bold colors.
+            // https://uefi.org/specs/UEFI/2.10_A/12_Protocols_Console_Support.html#efi-simple-text-output-protocol-setattribute
+            con_out.setAttribute(.{.foreground = .lightgray , .background = .black}) catch unreachable;
+            UefiWriter.print("[", .{}) catch unreachable;
+            switch (level) {
+                .debug => con_out.setAttribute(.{.foreground = .cyan , .background = .black}) catch unreachable,
+                .info => con_out.setAttribute(.{.foreground = .blue , .background = .black}) catch unreachable,
+                .warn => con_out.setAttribute(.{.foreground = .yellow , .background = .black}) catch unreachable,
+                .err => con_out.setAttribute(.{.foreground = .lightred , .background = .black}) catch unreachable,
+            }
+            
+            UefiWriter.print(@tagName(level), .{}) catch unreachable;
+            con_out.setAttribute(.{.foreground = .lightgray , .background = .black}) catch unreachable;
+            // This function has changed from version 15.
+            UefiWriter.print("] " ++ scope_str ++ fmt ++ "\r\n", args) catch unreachable;
+        } else {
+            const format = "\x1b[0m"
+            ++ "["
+            ++ switch (level) {
+                .debug => "\x1b[36m",
+                .info => "\x1b[34m",
+                .warn => "\x1b[33m",
+                .err => "\x1b[31m",
+            } 
+            ++ @tagName(level) 
+            ++ "\x1b[0m] ";
+
+            UefiWriter.print(format ++ scope_str ++ fmt ++ "\r\n", args) catch unreachable;
         }
-        
-        UefiWriter.print(@tagName(level), .{}) catch unreachable;
-        con_out.setAttribute(.{.foreground = .lightgray , .background = .black}) catch unreachable;
-        // This function has changed from version 15.
-        UefiWriter.print("] " ++ scope_str ++ fmt ++ "\r\n", args) catch unreachable;
     } else {
         UefiWriter.print(
             "[" ++ @tagName(level) ++ "] " ++ scope_str ++ fmt ++ "\r\n"
